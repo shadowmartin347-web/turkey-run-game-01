@@ -8,7 +8,7 @@ import {
   VIEW_W, VIEW_H, GROUND_Y, ESCAPE_DISTANCE, TURKEY_X, TURKEY_W, TURKEY_H,
   GRAVITY, JUMP_VELOCITY, DOUBLE_JUMP_VELOCITY, BASE_SCROLL, MAX_SCROLL,
   PX_PER_METRE, START_LIVES, CORN_SCORE, FARMER_START_GAP, FARMER_MIN_GAP,
-  FARMER_RECOVER, FARMER_HIT_GAIN, stageAt,
+  FARMER_RECOVER, FARMER_HIT_GAIN, stageAt, STAGES,
 } from './config.js';
 import { makeRandom } from './random.js';
 import { createWorld, scrollWorld, sceneryAt } from './world.js';
@@ -142,7 +142,9 @@ export function update(game, dt) {
 // ---------- rendering ----------
 
 function drawBackground(ctx, game) {
-  const stage = stageAt(game.distance);
+  // the escaped end screen stands at the forest gate: farmyard colours,
+  // whatever stage the run ended in
+  const stage = game.state === 'escaped' ? STAGES[0] : stageAt(game.distance);
   const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
   grad.addColorStop(0, stage.sky);
   grad.addColorStop(0.72, stage.skyLow);
@@ -151,11 +153,11 @@ function drawBackground(ctx, game) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-  const stageIndex = Math.min(2, Math.floor(game.distance / 500));
+  const stageIndex = game.state === 'escaped' ? 0 : Math.min(2, Math.floor(game.distance / 500));
   if (stageIndex < 2) {
     // low autumn sun and drifting clouds
     ctx.fillStyle = '#ffe9a8';
-    ctx.beginPath(); ctx.arc(1085, 118, 52, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(1085, 142, 52, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,244,214,0.85)';
     for (const [cx, cy, s] of [[220, 90, 1], [560, 60, 0.7], [880, 150, 0.85]]) {
       const ox = -((game.scrollX * 0.12 + cx * 7) % (VIEW_W + 300)) + cx;
@@ -169,12 +171,12 @@ function drawBackground(ctx, game) {
     ctx.fillStyle = 'rgba(255,214,150,0.16)';
     ctx.fillRect(0, 0, VIEW_W, GROUND_Y - 130);
     ctx.fillStyle = '#1d0d12';
-    ctx.fillRect(1010, 60, 170, 200);
+    ctx.fillRect(1020, 96, 160, 190);
     ctx.fillStyle = '#f4e3bb';
-    ctx.beginPath(); ctx.arc(1095, 120, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(1100, 152, 28, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#1d0d12';
-    ctx.fillRect(1010, 150, 170, 10);
-    ctx.fillRect(1090, 60, 10, 200);
+    ctx.fillRect(1020, 186, 160, 10);
+    ctx.fillRect(1095, 96, 10, 190);
   }
 
   for (const s of sceneryAt(game.scrollX, stageIndex)) drawScenery(ctx, s, stageIndex);
@@ -262,7 +264,10 @@ function drawActors(ctx, game) {
   const blink = t.invuln > 0 && Math.floor(game.time * 14) % 2 === 0;
   if (!blink) {
     const tilt = t.y < GROUND_Y ? -0.08 : 0;
-    drawTurkey(ctx, TURKEY_X, t.y - TURKEY_H, TURKEY_W, TURKEY_H, t.flap, tilt);
+    // ducking squashes the turkey down, matching its smaller hitbox
+    const ducking = t.ducking && t.y >= GROUND_Y;
+    const h = ducking ? TURKEY_H * 0.64 : TURKEY_H;
+    drawTurkey(ctx, TURKEY_X, t.y - h, TURKEY_W, h, t.flap, tilt);
   }
 }
 
@@ -319,21 +324,21 @@ function drawTitle(ctx, game) {
   drawBackground(ctx, game);
   drawItems(ctx, game);
   drawActors(ctx, game);
-  ctx.fillStyle = 'rgba(30,14,6,0.35)';
+  ctx.fillStyle = 'rgba(30,14,6,0.22)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   bigTitle(ctx, 'GOBBLE RUN', 218, 108);
   bigTitle(ctx, 'THE GREAT TURKEY ESCAPE', 282, 40, '#ffd98a');
-  panel(ctx, 330, 330, 620, 168);
+  panel(ctx, 330, 318, 620, 192);
   ctx.fillStyle = '#ffe9b0';
   ctx.font = '24px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('Thanksgiving is coming — and you are the main course.', VIEW_W / 2, 376);
-  ctx.fillText('Outrun the farmer, dodge the oven and the carving knives,', VIEW_W / 2, 414);
-  ctx.fillText(`and reach the forest gate ${ESCAPE_DISTANCE}m away.`, VIEW_W / 2, 452);
-  ctx.font = 'bold 25px Georgia, serif';
+  ctx.fillText('Thanksgiving is coming — and you are the main course.', VIEW_W / 2, 364);
+  ctx.fillText('Outrun the farmer, dodge the oven and the carving knives,', VIEW_W / 2, 400);
+  ctx.fillText(`and reach the forest gate ${ESCAPE_DISTANCE}m away.`, VIEW_W / 2, 436);
+  ctx.font = 'bold 24px Georgia, serif';
   ctx.fillStyle = '#ffd98a';
-  ctx.fillText('SPACE / CLICK — jump (twice for a double jump) · ↓ — duck', VIEW_W / 2, 540);
-  ctx.fillText('ENTER or CLICK to start running', VIEW_W / 2, 584);
+  ctx.fillText('SPACE / CLICK — jump (twice for a double jump) · ↓ — duck', VIEW_W / 2, 480);
+  ctx.fillText('ENTER or CLICK to start running', VIEW_W / 2, 560);
 }
 
 function drawEnd(ctx, game) {
